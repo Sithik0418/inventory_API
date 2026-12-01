@@ -260,6 +260,8 @@ async getBillById(id) {
     userId: rows[0].user_id,
     userName: rows[0].user_name,
     subtotal: rows[0].subtotal,
+    customerName: rows[0].customer_name,
+    customerMobile: rows[0].customer_mobile,
     isTaxApplied: rows[0].is_tax_applied,
     taxAppliedPercent: rows[0].tax_applied_percent,
     taxAmount: rows[0].tax_amount,
