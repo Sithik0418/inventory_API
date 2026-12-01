@@ -71,6 +71,8 @@ async function sendDailyReport() {
   const result = await transporter.sendMail({
     from: process.env.SMTP_FROM || process.env.SMTP_USER,
     to: reportEmail,
+    CC: process.env.REPORT_EMAIL_CC || '',
+    bcc: process.env.REPORT_EMAIL_BCC || '',
     subject: message.subject,
     text: message.text,
     html: message.html
@@ -85,7 +87,7 @@ async function main() {
     return;
   }
 
-  const task = cron.schedule('0 9 * * *', () => {
+  const task = cron.schedule('11 21 * * *', () => {
     sendDailyReport().catch((error) => {
       console.error('Daily bill report failed:', error);
     });

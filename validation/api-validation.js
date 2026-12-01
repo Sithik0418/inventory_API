@@ -156,6 +156,37 @@ const dailyBillReportQuerySchema = Joi.object({
   date: salesReportDateSchema.required()
 });
 
+const dailyExpenseAmountSchema = Joi.number()
+  .custom((value, helpers) => {
+    const cents = value * 100;
+    if (Math.abs(cents - Math.round(cents)) > 1e-8) {
+      return helpers.error('number.precision');
+    }
+
+    return value;
+  })
+  .greater(0)
+  .max(99999999.99)
+  .messages({
+    'number.precision': '"amount" must have at most 2 decimal places'
+  });
+
+const dailyExpenseSchema = Joi.object({
+  date: salesReportDateSchema.required(),
+  comments: Joi.string().max(16000).allow(null).optional(),
+  amount: dailyExpenseAmountSchema.required()
+});
+
+const dailyExpensePatchSchema = Joi.object({
+  date: salesReportDateSchema.optional(),
+  comments: Joi.string().max(16000).allow(null).optional(),
+  amount: dailyExpenseAmountSchema.optional()
+}).or('date', 'comments', 'amount');
+
+const dailyExpenseQuerySchema = Joi.object({
+  date: salesReportDateSchema.optional()
+});
+
 module.exports = {
   userSchema,
   productSchema,
@@ -168,5 +199,8 @@ module.exports = {
   salesReportSchema,
   deadStockQuerySchema,
   profitSummaryQuerySchema,
-  dailyBillReportQuerySchema
+  dailyBillReportQuerySchema,
+  dailyExpenseSchema,
+  dailyExpensePatchSchema,
+  dailyExpenseQuerySchema
 };

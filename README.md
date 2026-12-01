@@ -21,3 +21,14 @@ The daily report scheduler calls `GET /api/daily-bill-report?date=YYYY-MM-DD` an
 5. Run `npm run daily-report:send-now` to send a one-time report, or keep `npm run daily-report` running to schedule the daily email.
 
 The scheduler is a separate long-running process; configure your host or Windows Task Scheduler to start it after reboot. Email sending requires working Gmail SMTP credentials and network access.
+
+## Daily expenses API
+
+These endpoints require the same JWT authentication used by the other protected API routes:
+
+- `GET /api/daily-expenses` retrieves all daily expenses, newest first. Add `?date=YYYY-MM-DD` to filter to a date.
+- `POST /api/daily-expenses` creates an expense. Send `date` (`YYYY-MM-DD`), `amount` (positive, with up to two decimal places), and optionally `comments` (string or `null`).
+- `PATCH /api/daily-expenses/:id` updates `date`, `amount`, `comments`, or any combination. At least one field is required.
+- `DELETE /api/daily-expenses/:id` marks an expense as deleted; it does not remove the database row.
+
+The API sets `updated_by` from the authenticated user's email. MySQL updates `updated_at` automatically. Dates are validated as real calendar dates. Deleted expenses are excluded from GET results.

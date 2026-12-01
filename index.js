@@ -6,6 +6,7 @@ const cors = require('cors');
 const userRoutes = require('./routes/user-routes');
 const productRoutes = require('./routes/product-routes');
 const billingRoutes = require('./routes/billing-routes');
+const dailyExpenseRoutes = require('./routes/daily-expense-routes');
 const dashboard  = require('./routes/dashboard-routes')
 
 const app = express();
@@ -17,6 +18,7 @@ app.use(express.json());
 app.use('/api/users', userRoutes);
 app.use('/api/products', productRoutes);
 app.use('/api/bills', billingRoutes);
+app.use('/api/daily-expenses', dailyExpenseRoutes);
 app.use('/api/dashboard', dashboard);
 app.use('/api', dashboard);
 
