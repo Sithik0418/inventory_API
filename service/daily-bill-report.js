@@ -87,7 +87,7 @@ async function main() {
     return;
   }
 
-  const task = cron.schedule('0 9 * * *', () => {
+  const task = cron.schedule('1 14 * * *', () => {
     sendDailyReport().catch((error) => {
       console.error('Daily bill report failed:', error);
     });

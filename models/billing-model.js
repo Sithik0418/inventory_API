@@ -168,6 +168,7 @@ async getAllBills() {
 }
 
 async getBillsForDate(date) {
+  const reportTimeZone = process.env.REPORT_TIMEZONE || 'Asia/Kolkata';
   const [rows] = await pool.execute(
     `SELECT
        b.id AS billId,
@@ -189,10 +190,14 @@ async getBillsForDate(date) {
      LEFT JOIN users u ON u.id = b.user_id
      LEFT JOIN billing_items bi ON bi.billing_id = b.id
      LEFT JOIN products p ON p.id = bi.product_id
-     WHERE b.created_at >= ?
-       AND b.created_at < DATE_ADD(?, INTERVAL 1 DAY)
+     WHERE b.created_at >= CONVERT_TZ(CONCAT(?, ' 00:00:00'), ?, @@session.time_zone)
+       AND b.created_at < CONVERT_TZ(
+         CONCAT(DATE_ADD(?, INTERVAL 1 DAY), ' 00:00:00'),
+         ?,
+         @@session.time_zone
+       )
      ORDER BY b.created_at ASC, bi.id ASC`,
-    [date, date]
+    [date, reportTimeZone, date, reportTimeZone]
   );
 
   const billsById = new Map();
