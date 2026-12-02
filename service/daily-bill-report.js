@@ -9,7 +9,7 @@ const reportEmail = process.env.REPORT_EMAIL_TO || 'test@gmail.com';
 const apiUrl = process.env.DAILY_REPORT_API_URL
   || `http://localhost:${process.env.PORT || 3000}/api/daily-bill-report`;
 
-function getPreviousDateInTimeZone(now = new Date()) {
+function getCurrentDateInTimeZone(now = new Date()) {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone,
     year: 'numeric',
@@ -17,13 +17,8 @@ function getPreviousDateInTimeZone(now = new Date()) {
     day: '2-digit'
   }).formatToParts(now);
   const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
-  const previousDate = new Date(Date.UTC(
-    Number(values.year),
-    Number(values.month) - 1,
-    Number(values.day) - 1
-  ));
 
-  return previousDate.toISOString().slice(0, 10);
+  return `${values.year}-${values.month}-${values.day}`;
 }
 
 function createTransport() {
@@ -50,7 +45,7 @@ async function sendDailyReport() {
     throw new Error('DAILY_REPORT_TOKEN must be configured');
   }
 
-  const date = getPreviousDateInTimeZone();
+  const date = getCurrentDateInTimeZone();
   const url = new URL(apiUrl);
   url.searchParams.set('date', date);
   const response = await fetch(url, {
@@ -87,13 +82,13 @@ async function main() {
     return;
   }
 
-  const task = cron.schedule('0 9 * * *', () => {
+  const task = cron.schedule('8 14 * * *', () => {
     sendDailyReport().catch((error) => {
       console.error('Daily bill report failed:', error);
     });
   }, { timezone: timeZone });
 
-  console.log(`Daily bill report scheduled for 9:00 AM (${timeZone})`);
+  console.log(`Daily bill report scheduled for 9:00 PM (${timeZone})`);
 
   const stop = () => {
     task.stop();
