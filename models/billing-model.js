@@ -30,7 +30,7 @@ async createBill(userId, products, isTaxApplied, taxAppliedPercent, paidStatus =
       const unitPrice = Number(product.unitPrice);
 
       if (
-        !Number.isInteger(count) ||
+        !Number.isFinite(count) ||
         count <= 0 ||
         !Number.isFinite(unitPrice) ||
         unitPrice < 0
@@ -159,7 +159,7 @@ async createBill(userId, products, isTaxApplied, taxAppliedPercent, paidStatus =
 async getAllBills() {
   const [rows] = await pool.execute(
     `SELECT
-       id, total_cost AS totalCost, customer_name AS customerName, customer_mobile AS customerMobile, payment_mode AS paymentMode, is_partial AS isPartial, created_at as createdAt, paid_status AS paidStatus
+       id, total_cost AS totalCost, subtotal, tax_amount as taxAmount, customer_name AS customerName, customer_mobile AS customerMobile, payment_mode AS paymentMode, is_partial AS isPartial, created_at as createdAt, paid_status AS paidStatus
      FROM billing 
      ORDER BY created_at DESC`
   );
@@ -273,7 +273,7 @@ async getBillById(id) {
       billingitemId: row.billing_item_id,
       productId: row.product_id,
       productName: row.product_name,
-      count: row.count,
+      count: Number(row.count),
       unitPrice: row.unit_price,
       totalCost: row.item_total,
     })),

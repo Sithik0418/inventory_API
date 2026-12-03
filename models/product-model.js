@@ -8,7 +8,10 @@ const pool = require('../common/connect-database');
       'SELECT id, name, count, sell_price as sellPrice, buy_price as buyPrice, category, unit FROM products'
     );
 
-    return rows;
+    return rows.map((row) => ({
+      ...row,
+      count: Number(row.count)
+    }));
   }
 
   async getProductsForInventory() {
@@ -25,7 +28,10 @@ const pool = require('../common/connect-database');
 FROM products;`,
     );  
 
-    return rows;
+    return rows.map((row) => ({
+      ...row,
+      count: Number(row.count)
+    }));
   }
 
   async getDeadStockProducts(days) {
@@ -57,7 +63,10 @@ FROM products;`,
       [days]
     );
 
-    return rows;
+    return rows.map((row) => ({
+      ...row,
+      stockCount: Number(row.stockCount)
+    }));
   }
 
   async lowStockProducts() {
@@ -100,7 +109,14 @@ FROM products;`,
       [id]
     );
 
-    return rows[0] || null;
+    if (!rows[0]) {
+      return null;
+    }
+
+    return {
+      ...rows[0],
+      count: Number(rows[0].count)
+    };
   }
 
   

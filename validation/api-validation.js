@@ -15,10 +15,23 @@ const userSchema = Joi.object({
     .optional()
 });
 
+const quantitySchema = Joi.number()
+  .custom((value, helpers) => {
+    const thousandths = value * 1000;
+    if (Math.abs(thousandths - Math.round(thousandths)) > 1e-8) {
+      return helpers.error('number.precision');
+    }
+
+    return value;
+  })
+  .messages({
+    'number.precision': '{{#label}} must have at most 3 decimal places'
+  });
+
 // Product validation
 const productSchema = Joi.object({
   name: Joi.string().trim().min(1).max(150).required(),
-  count: Joi.number().integer().min(0).required(),
+  count: quantitySchema.min(0).required(),
   category: Joi.string().trim().min(1).max(150).required(),
   unit: Joi.string().trim().min(1).max(150).required(),
   buyPrice: Joi.number().precision(2).min(0).required(),
@@ -81,7 +94,7 @@ const createBillSchema = Joi.object({
       Joi.object({
         id: Joi.number().integer().positive().required(),
 
-        count: Joi.number().integer().positive().required(),
+        count: quantitySchema.positive().required(),
 
         unitPrice: Joi.number().precision(2).min(0).required(),
       })

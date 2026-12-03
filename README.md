@@ -32,3 +32,7 @@ These endpoints require the same JWT authentication used by the other protected 
 - `DELETE /api/daily-expenses/:id` marks an expense as deleted; it does not remove the database row.
 
 The API sets `updated_by` from the authenticated user's email. MySQL updates `updated_at` automatically. Dates are validated as real calendar dates. Deleted expenses are excluded from GET results.
+
+## Database migrations
+
+Run SQL migrations against the configured MySQL database. The decimal quantity migration changes `products.count` and `billing_items.count` to `DECIMAL(13, 3)` so inventory and bill quantities can include up to three decimal places. It preserves the existing `products.count` unsigned and default-zero settings.
