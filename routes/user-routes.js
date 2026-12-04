@@ -4,6 +4,7 @@ const APIController = require('../common/api-handler');
 const {authenticateToken} = require('../common/jwt-ops');
 const {
   userSchema,
+  updateUserSchema,
   idSchema,
   validate
 } = require('../validation/api-validation');
@@ -18,7 +19,7 @@ router.post(
 router.put(
   '/:id',
   validate(idSchema, 'params'),
-  validate(userSchema),
+  validate(updateUserSchema),
   api.updateUser.bind(api)
 );
 

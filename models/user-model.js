@@ -47,12 +47,12 @@ class User {
   }
 
   // Update user
-  async updateUser(id, { name, mail, role, mobile_number }) {
+  async updateUser(id, { name, mail, role, mobileNumber }) {
     const [result] = await pool.execute(
       `UPDATE users
        SET name = ?, mail = ?, role = ?, mobile_number = ?
        WHERE id = ?`,
-      [name, mail, role, mobile_number, id]
+      [name, mail, role, mobileNumber, id]
     );
 
     if (result.affectedRows === 0) {

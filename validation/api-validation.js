@@ -15,6 +15,10 @@ const userSchema = Joi.object({
     .optional()
 });
 
+const updateUserSchema = userSchema.fork(['password'], (schema) =>
+  schema.optional()
+);
+
 const quantitySchema = Joi.number()
   .custom((value, helpers) => {
     const thousandths = value * 1000;
@@ -291,6 +295,7 @@ const dailyExpenseQuerySchema = Joi.object({
 
 module.exports = {
   userSchema,
+  updateUserSchema,
   productSchema,
   idSchema,
   validate,
