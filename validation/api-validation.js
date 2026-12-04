@@ -28,6 +28,19 @@ const quantitySchema = Joi.number()
     'number.precision': '{{#label}} must have at most 3 decimal places'
   });
 
+const moneySchema = Joi.number()
+  .custom((value, helpers) => {
+    const cents = value * 100;
+    if (Math.abs(cents - Math.round(cents)) > 1e-8) {
+      return helpers.error('number.precision');
+    }
+
+    return value;
+  })
+  .messages({
+    'number.precision': '{{#label}} must have at most 2 decimal places'
+  });
+
 // Product validation
 const productSchema = Joi.object({
   name: Joi.string().trim().min(1).max(150).required(),
@@ -102,6 +115,82 @@ const createBillSchema = Joi.object({
     .min(1)
     .required(),
 });
+
+const createPurchaseOrderSchema = Joi.object({
+  products: Joi.array()
+    .items(
+      Joi.object({
+        product_name: Joi.string().trim().min(1).max(255).required(),
+        product_quantity: quantitySchema
+          .positive()
+          .max(9999999999.999)
+          .required(),
+        product_unit: Joi.string().trim().min(1).max(100).required(),
+        product_rate: moneySchema.min(0).max(99999999999.99).required()
+      })
+    )
+    .min(1)
+    .required(),
+  is_tax_applied: Joi.boolean().default(false),
+  tax_percent: moneySchema
+    .min(0)
+    .max(100)
+    .when('is_tax_applied', {
+      is: true,
+      then: Joi.required(),
+      otherwise: Joi.optional().default(0)
+    }),
+  tax_amount: moneySchema
+    .min(0)
+    .max(99999999999.99)
+    .when('is_tax_applied', {
+      is: true,
+      then: Joi.required(),
+      otherwise: Joi.optional().default(0)
+    }),
+  sub_total: moneySchema.min(0).max(99999999999.99).required(),
+  total_amount: moneySchema.min(0).max(99999999999.99).required(),
+  updated_by: Joi.string().trim().min(1).max(255).required()
+});
+
+const purchaseOrderProductSchema = Joi.object({
+  product_name: Joi.string().trim().min(1).max(255).required(),
+  product_quantity: quantitySchema
+    .positive()
+    .max(9999999999.999)
+    .required(),
+  product_unit: Joi.string().trim().min(1).max(100).required(),
+  product_rate: moneySchema.min(0).max(99999999999.99).required(),
+  product_amount: moneySchema.min(0).max(99999999999.99).optional()
+});
+
+const updatePurchaseOrderSchema = Joi.object({
+  products: Joi.array().items(purchaseOrderProductSchema).min(1).optional(),
+  is_tax_applied: Joi.boolean(),
+  tax_percent: moneySchema
+    .min(0)
+    .max(100)
+    .when('is_tax_applied', {
+      is: true,
+      then: Joi.required(),
+      otherwise: Joi.optional()
+    }),
+  tax_amount: moneySchema
+    .min(0)
+    .max(99999999999.99)
+    .when('is_tax_applied', {
+      is: true,
+      then: Joi.required(),
+      otherwise: Joi.optional()
+    }),
+  sub_total: moneySchema.min(0).max(99999999999.99),
+  total_amount: moneySchema.min(0).max(99999999999.99),
+  updated_by: Joi.string().trim().min(1).max(255)
+})
+  .min(1)
+  .messages({
+    'object.min': 'At least one purchase order field must be provided'
+  });
 
 const getBillByIdSchema = Joi.object({
   id: Joi.number().integer().positive().required(),
@@ -206,6 +295,8 @@ module.exports = {
   idSchema,
   validate,
   createBillSchema,
+  createPurchaseOrderSchema,
+  updatePurchaseOrderSchema,
   getBillByIdSchema,
   updatePaidStatusSchema,
   partialPaymentSchema,

@@ -36,3 +36,11 @@ The API sets `updated_by` from the authenticated user's email. MySQL updates `up
 ## Database migrations
 
 Run SQL migrations against the configured MySQL database. The decimal quantity migration changes `products.count` and `billing_items.count` to `DECIMAL(13, 3)` so inventory and bill quantities can include up to three decimal places. It preserves the existing `products.count` unsigned and default-zero settings.
+
+## Purchase orders API
+
+- `POST /api/purchase-orders` creates a purchase order and its product items in one database transaction. Each product requires `product_name`, `product_quantity`, `product_unit`, and `product_rate`; `product_amount` is calculated by the API. The request also requires `sub_total`, `total_amount`, and `updated_by`. For taxable orders, set `is_tax_applied` to `true` and include `tax_percent` and `tax_amount`. For non-taxable orders, omit those fields or set `is_tax_applied` to `false`.
+- `GET /api/purchase-orders` lists non-deleted purchase orders.
+- `PATCH /api/purchase-orders/:id` updates the supplied order fields. If `products` is included, it replaces the order's entire item list; item amounts are recalculated from quantity and rate. Set `is_tax_applied` to `false` to clear the tax percent and amount. Omitted fields are left unchanged.
+- `DELETE /api/purchase-orders/:id` soft-deletes the order by setting `is_deleted` to `true`. Deleted orders are excluded from the order list and item lookup.
+- `GET /api/purchase-orders/:id/items` retrieves the items for a purchase order, or returns `404` if the order does not exist or is deleted.

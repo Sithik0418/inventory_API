@@ -2,6 +2,7 @@
 const UserService = require('../service/user');
 const ProductService = require('../service/product');
 const BillingService = require('../service/billing');
+const PurchaseOrderService = require('../service/purchase-order');
 const  DashboardService = require('../service/dashboard');
 const { sendResponse } = require('../common/common');
 
@@ -11,6 +12,7 @@ class APIController {
     this.dashboardService = new DashboardService();
     this.productService = new ProductService();
     this.billingService = new BillingService();
+    this.purchaseOrderService = new PurchaseOrderService();
   }
 
   // ================= USER APIs =================
@@ -437,6 +439,110 @@ class APIController {
       });
     } catch (error) {
       next(error);
+    }
+  }
+
+  async createPurchaseOrder(req, res) {
+    try {
+      const result = await this.purchaseOrderService.createPurchaseOrder(req.body);
+
+      return sendResponse(
+        res,
+        201,
+        true,
+        result,
+        'Purchase order created successfully'
+      );
+    } catch (error) {
+      console.error(error);
+      return sendResponse(res, 500, false, 'Failed to create purchase order');
+    }
+  }
+
+  async getAllPurchaseOrders(req, res) {
+    try {
+      const result = await this.purchaseOrderService.getAllPurchaseOrders();
+
+      return sendResponse(
+        res,
+        200,
+        true,
+        result,
+        'Purchase orders retrieved successfully'
+      );
+    } catch (error) {
+      console.error(error);
+      return sendResponse(res, 500, false, 'Failed to retrieve purchase orders');
+    }
+  }
+
+  async updatePurchaseOrder(req, res) {
+    try {
+      const result = await this.purchaseOrderService.updatePurchaseOrder(
+        req.params.id,
+        req.body
+      );
+
+      if (!result) {
+        return sendResponse(res, 404, false, 'Purchase order not found');
+      }
+
+      return sendResponse(
+        res,
+        200,
+        true,
+        result,
+        'Purchase order updated successfully'
+      );
+    } catch (error) {
+      console.error(error);
+      return sendResponse(res, 500, false, 'Failed to update purchase order');
+    }
+  }
+
+  async deletePurchaseOrder(req, res) {
+    try {
+      const deleted = await this.purchaseOrderService.deletePurchaseOrder(
+        req.params.id
+      );
+
+      if (!deleted) {
+        return sendResponse(res, 404, false, 'Purchase order not found');
+      }
+
+      return sendResponse(
+        res,
+        200,
+        true,
+        { id: Number(req.params.id) },
+        'Purchase order deleted successfully'
+      );
+    } catch (error) {
+      console.error(error);
+      return sendResponse(res, 500, false, 'Failed to delete purchase order');
+    }
+  }
+
+  async getPurchaseOrderItems(req, res) {
+    try {
+      const result = await this.purchaseOrderService.getPurchaseOrderItems(
+        req.params.id
+      );
+
+      if (result === null) {
+        return sendResponse(res, 404, false, 'Purchase order not found');
+      }
+
+      return sendResponse(
+        res,
+        200,
+        true,
+        result,
+        'Purchase order items retrieved successfully'
+      );
+    } catch (error) {
+      console.error(error);
+      return sendResponse(res, 500, false, 'Failed to retrieve purchase order items');
     }
   }
 
