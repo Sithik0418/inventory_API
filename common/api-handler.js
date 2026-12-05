@@ -212,6 +212,20 @@ class APIController {
     }
   }
 
+  async getStockEvaluation(req, res) {
+    try {
+      const evaluation = await this.productService.getStockEvaluation();
+
+      return sendResponse(
+        res, 200, true, evaluation, 'Stock evaluation fetched successfully'
+      );
+    } catch (error) {
+      console.error(error);
+
+      return sendResponse(res, 500, false, 'Failed to fetch stock evaluation');
+    }
+  }
+
   async getDeadStockProducts(req, res) {
     try {
       const days = Number(req.query.days ?? 30);

@@ -48,6 +48,12 @@ router.get(
 );
 
 router.get(
+  '/inventory/stock-evaluation',
+  authenticateToken,
+  apiController.getStockEvaluation.bind(apiController)
+);
+
+router.get(
   '/inventory/dead-stock',
   authenticateToken,
   validate(deadStockQuerySchema, "query"),

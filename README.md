@@ -27,15 +27,15 @@ The scheduler is a separate long-running process; configure your host or Windows
 These endpoints require the same JWT authentication used by the other protected API routes:
 
 - `GET /api/daily-expenses` retrieves all daily expenses, newest first. Add `?date=YYYY-MM-DD` to filter to a date.
-- `POST /api/daily-expenses` creates an expense. Send `date` (`YYYY-MM-DD`), `amount` (positive, with up to two decimal places), and optionally `comments` (string or `null`).
-- `PATCH /api/daily-expenses/:id` updates `date`, `amount`, `comments`, or any combination. At least one field is required.
+- `POST /api/daily-expenses` creates an expense. Send `date` (`YYYY-MM-DD`), `category` (non-empty string, up to 150 characters), `amount` (positive, with up to two decimal places), and optionally `comments` (string or `null`).
+- `PATCH /api/daily-expenses/:id` updates `date`, `category`, `amount`, `comments`, or any combination. At least one field is required.
 - `DELETE /api/daily-expenses/:id` marks an expense as deleted; it does not remove the database row.
 
 The API sets `updated_by` from the authenticated user's email. MySQL updates `updated_at` automatically. Dates are validated as real calendar dates. Deleted expenses are excluded from GET results.
 
 ## Database migrations
 
-Run SQL migrations against the configured MySQL database. The decimal quantity migration changes `products.count` and `billing_items.count` to `DECIMAL(13, 3)` so inventory and bill quantities can include up to three decimal places. It preserves the existing `products.count` unsigned and default-zero settings.
+Run SQL migrations against the configured MySQL database. The decimal quantity migration changes `products.count` and `billing_items.count` to `DECIMAL(13, 3)` so inventory and bill quantities can include up to three decimal places. It preserves the existing `products.count` unsigned and default-zero settings. The daily expense category migration adds a nullable `category` column to `daily_expenses` so existing rows remain valid; new expenses require a category through the API.
 
 ## Purchase orders API
 

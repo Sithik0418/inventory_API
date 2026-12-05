@@ -16,6 +16,10 @@ class ProductService {
     return this.product.getProductsForInventory();
   }
 
+  async getStockEvaluation() {
+    return this.product.getStockEvaluation();
+  }
+
   async getDeadStockProducts(days) {
     return this.product.getDeadStockProducts(days);
   }

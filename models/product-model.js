@@ -34,6 +34,33 @@ FROM products;`,
     }));
   }
 
+  async getStockEvaluation() {
+    const [[totalRows], [categoryRows]] = await Promise.all([
+      pool.execute(
+        `SELECT COALESCE(SUM(buy_price), 0) AS totalAvailableStocks
+         FROM products`
+      ),
+      pool.execute(
+        `SELECT
+           category,
+           COALESCE(SUM(buy_price), 0) AS buy_price,
+           COALESCE(SUM(sell_price), 0) AS sell_price
+         FROM products
+         GROUP BY category
+         ORDER BY category`
+      )
+    ]);
+
+    return {
+      totalAvailableStocks: Number(totalRows[0].totalAvailableStocks),
+      stockEvaluation: categoryRows.map((row) => ({
+        category: row.category,
+        buy_price: Number(row.buy_price),
+        sell_price: Number(row.sell_price)
+      }))
+    };
+  }
+
   async getDeadStockProducts(days) {
     const [rows] = await pool.execute(
       `SELECT

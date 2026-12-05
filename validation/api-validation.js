@@ -279,15 +279,17 @@ const dailyExpenseAmountSchema = Joi.number()
 
 const dailyExpenseSchema = Joi.object({
   date: salesReportDateSchema.required(),
+  category: Joi.string().trim().min(1).max(150).required(),
   comments: Joi.string().max(16000).allow(null).optional(),
   amount: dailyExpenseAmountSchema.required()
 });
 
 const dailyExpensePatchSchema = Joi.object({
   date: salesReportDateSchema.optional(),
+  category: Joi.string().trim().min(1).max(150).optional(),
   comments: Joi.string().max(16000).allow(null).optional(),
   amount: dailyExpenseAmountSchema.optional()
-}).or('date', 'comments', 'amount');
+}).or('date', 'category', 'comments', 'amount');
 
 const dailyExpenseQuerySchema = Joi.object({
   date: salesReportDateSchema.optional()
