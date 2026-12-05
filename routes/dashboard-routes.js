@@ -25,6 +25,11 @@ router.get(
   apiController.getSalesReport.bind(apiController)
 );
 router.get(
+  "/monthly-sales",
+  authenticateToken,
+  apiController.getMonthlySales.bind(apiController)
+);
+router.get(
   "/sales-report/profit-summary",
   authenticateToken,
   validate(profitSummaryQuerySchema, "query"),

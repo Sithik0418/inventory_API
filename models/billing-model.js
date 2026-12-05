@@ -483,6 +483,55 @@ async getSalesReport(startDate, endDate) {
   };
 }
 
+async getMonthlySales() {
+  const [rows] = await pool.execute(
+    `SELECT
+       months.monthNumber,
+       COALESCE(SUM(b.total_cost), 0) AS amountSold
+     FROM (
+       SELECT 1 AS monthNumber
+       UNION ALL SELECT 2
+       UNION ALL SELECT 3
+       UNION ALL SELECT 4
+       UNION ALL SELECT 5
+       UNION ALL SELECT 6
+       UNION ALL SELECT 7
+       UNION ALL SELECT 8
+       UNION ALL SELECT 9
+       UNION ALL SELECT 10
+       UNION ALL SELECT 11
+       UNION ALL SELECT 12
+     ) AS months
+     LEFT JOIN billing b
+       ON MONTH(b.created_at) = months.monthNumber
+       AND b.created_at >= MAKEDATE(YEAR(CURRENT_DATE), 1)
+       AND b.created_at < DATE_ADD(CURRENT_DATE, INTERVAL 1 DAY)
+     WHERE months.monthNumber <= MONTH(CURRENT_DATE)
+     GROUP BY months.monthNumber
+     ORDER BY months.monthNumber`
+  );
+
+  const monthNames = [
+    "january",
+    "february",
+    "march",
+    "april",
+    "may",
+    "june",
+    "july",
+    "august",
+    "september",
+    "october",
+    "november",
+    "december"
+  ];
+
+  return rows.reduce((monthlySales, row) => {
+    monthlySales[monthNames[row.monthNumber - 1]] = Number(row.amountSold);
+    return monthlySales;
+  }, {});
+}
+
 async getProfitSummary(period) {
   const periodFilters = {
     today: `b.created_at >= CURRENT_DATE

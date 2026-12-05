@@ -43,6 +43,10 @@ class BillingService {
     return await this.billingModel.getSalesReport(startDate, endDate);
   }
 
+  async getMonthlySales() {
+    return await this.billingModel.getMonthlySales();
+  }
+
   async getProfitSummary(period) {
     return await this.billingModel.getProfitSummary(period);
   }

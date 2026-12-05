@@ -26,6 +26,10 @@ class ProductService {
     return await this.billing.getSalesReport(startDate, endDate);
   }
 
+  async getMonthlySales() {
+    return await this.billing.getMonthlySales();
+  }
+
   async getProfitSummary(period) {
     return await this.billing.getProfitSummary(period);
   }

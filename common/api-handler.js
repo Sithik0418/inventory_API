@@ -257,6 +257,19 @@ class APIController {
     }
   }
 
+  async getMonthlySales(req, res) {
+    try {
+      const monthlySales = await this.dashboardService.getMonthlySales();
+
+      return sendResponse(
+        res, 200, true, monthlySales, 'Monthly sales fetched successfully'
+      );
+    } catch (error) {
+      console.error(error);
+      return sendResponse(res, 500, false, 'Failed to fetch monthly sales');
+    }
+  }
+
   async getProfitSummary(req, res) {
     try {
       const period = req.query.period ?? 'today';
