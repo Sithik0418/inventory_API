@@ -427,7 +427,8 @@ async getSalesReport(startDate, endDate) {
     pool.execute(
       `SELECT
          p.name AS product_name,
-         SUM(bi.count) AS qty_sold
+         SUM(bi.count) AS qty_sold,
+          SUM(bi.unit_price * bi.count) AS total_sales
        FROM billing b
        JOIN billing_items bi ON bi.billing_id = b.id
        JOIN products p ON p.id = bi.product_id
@@ -475,7 +476,8 @@ async getSalesReport(startDate, endDate) {
     averageBillValue: Number(summary.averageBillValue),
     topSellingProducts: productRows.map((row) => ({
       product_name: row.product_name,
-      qty_sold: Number(row.qty_sold)
+      qty_sold: Number(row.qty_sold),
+      total_sales: Number(row.total_sales)
     })),
     salesTrend
   };
