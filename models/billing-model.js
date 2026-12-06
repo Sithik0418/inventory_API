@@ -181,7 +181,11 @@ async getBillsForDate(date) {
        b.total_cost AS totalAmount,
        u.name AS billedBy,
        bi.id AS billingItemId,
-       p.name AS productName,
+       CASE
+         WHEN p.id IS NULL THEN 'product deleted'
+         WHEN p.is_deleted = TRUE THEN CONCAT(p.name, ' (deleted)')
+         ELSE p.name
+       END AS productName,
        bi.count AS quantity,
        bi.unit_price AS unitPrice,
        bi.total_cost AS lineTotal
@@ -237,14 +241,18 @@ async getBillById(id) {
        u.name AS user_name,
        bi.id AS billing_item_id,
        bi.product_id,
-       p.name AS product_name,
+       CASE
+         WHEN p.id IS NULL THEN 'product deleted'
+         WHEN p.is_deleted = TRUE THEN CONCAT(p.name, ' (deleted)')
+         ELSE p.name
+       END AS product_name,
        bi.count,
        bi.unit_price,
        bi.total_cost AS item_total
      FROM billing b
-     JOIN users u ON b.user_id = u.id
-     JOIN billing_items bi ON b.id = bi.billing_id
-     JOIN products p ON bi.product_id = p.id
+     LEFT JOIN users u ON b.user_id = u.id
+     LEFT JOIN billing_items bi ON b.id = bi.billing_id
+     LEFT JOIN products p ON bi.product_id = p.id
      WHERE b.id = ?
      ORDER BY bi.id ASC`,
     [id]
@@ -269,14 +277,16 @@ async getBillById(id) {
     paidStatus: rows[0].paid_status,
     isPartial: rows[0].is_partial,
     createdAt: rows[0].created_at,
-    products: rows.map((row) => ({
-      billingitemId: row.billing_item_id,
-      productId: row.product_id,
-      productName: row.product_name,
-      count: Number(row.count),
-      unitPrice: row.unit_price,
-      totalCost: row.item_total,
-    })),
+    products: rows
+      .filter((row) => row.billing_item_id !== null)
+      .map((row) => ({
+        billingitemId: row.billing_item_id,
+        productId: row.product_id,
+        productName: row.product_name ?? 'product deleted',
+        count: Number(row.count),
+        unitPrice: row.unit_price,
+        totalCost: row.item_total,
+      })),
   };
 
   return bill;

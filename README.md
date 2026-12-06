@@ -35,7 +35,7 @@ The API sets `updated_by` from the authenticated user's email. MySQL updates `up
 
 ## Database migrations
 
-Run SQL migrations against the configured MySQL database. The decimal quantity migration changes `products.count` and `billing_items.count` to `DECIMAL(13, 3)` so inventory and bill quantities can include up to three decimal places. It preserves the existing `products.count` unsigned and default-zero settings. The daily expense category migration adds a nullable `category` column to `daily_expenses` so existing rows remain valid; new expenses require a category through the API.
+Run SQL migrations against the configured MySQL database. The decimal quantity migration changes `products.count` and `billing_items.count` to `DECIMAL(13, 3)` so inventory and bill quantities can include up to three decimal places. It preserves the existing `products.count` unsigned and default-zero settings. The daily expense category migration adds a nullable `category` column to `daily_expenses` so existing rows remain valid; new expenses require a category through the API. The product soft-delete migration adds `products.is_deleted`, defaulting existing products to active. Product DELETE requests mark products deleted; normal product and inventory reads exclude them.
 
 ## Purchase orders API
 

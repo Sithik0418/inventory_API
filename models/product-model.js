@@ -5,7 +5,10 @@ const pool = require('../common/connect-database');
   // Get all products
   async getAllProducts() {
     const [rows] = await pool.execute(
-      'SELECT id, name, count, sell_price as sellPrice, buy_price as buyPrice, category, unit FROM products'
+      `SELECT id, name, count, sell_price AS sellPrice, buy_price AS buyPrice,
+         category, unit
+       FROM products
+       WHERE is_deleted = FALSE`
     );
 
     return rows.map((row) => ({
@@ -25,7 +28,8 @@ const pool = require('../common/connect-database');
         WHEN count < 15 THEN 'Low Stock'
         ELSE 'In Stock'
     END AS stockStatus
-FROM products;`,
+FROM products
+WHERE is_deleted = FALSE;`,
     );  
 
     return rows.map((row) => ({
@@ -38,7 +42,8 @@ FROM products;`,
     const [[totalRows], [categoryRows]] = await Promise.all([
       pool.execute(
         `SELECT COALESCE(SUM(buy_price), 0) AS totalAvailableStocks
-         FROM products`
+         FROM products
+         WHERE is_deleted = FALSE`
       ),
       pool.execute(
         `SELECT
@@ -46,6 +51,7 @@ FROM products;`,
            COALESCE(SUM(buy_price), 0) AS buy_price,
            COALESCE(SUM(sell_price), 0) AS sell_price
          FROM products
+         WHERE is_deleted = FALSE
          GROUP BY category
          ORDER BY category`
       )
@@ -81,7 +87,8 @@ FROM products;`,
          WHERE b.paid_status = 2
          GROUP BY bi.product_id
        ) sales ON sales.product_id = p.id
-       WHERE p.count > 0
+       WHERE p.is_deleted = FALSE
+         AND p.count > 0
          AND (
            sales.last_sold_at IS NULL
            OR sales.last_sold_at < DATE_SUB(CURRENT_TIMESTAMP, INTERVAL ? DAY)
@@ -100,13 +107,17 @@ FROM products;`,
     const [rows] = await pool.execute(
       `SELECT COUNT(*) AS lowStockItems
        FROM products
-      WHERE count > 0 AND count < 15;`)  ;
+      WHERE is_deleted = FALSE AND count > 0 AND count < 15;`)  ;
 
       return rows[0].lowStockItems || 0; 
     }
 
   async totalProducts() {   
-    const [rows] = await pool.execute(`SELECT COUNT(*) AS totalProducts FROM products;`);
+    const [rows] = await pool.execute(
+      `SELECT COUNT(*) AS totalProducts
+       FROM products
+       WHERE is_deleted = FALSE`
+    );
     return rows[0].totalProducts || 0; 
   }
 
@@ -132,7 +143,9 @@ FROM products;`,
   // Get product by ID
   async getProductById(id) {
     const [rows] = await pool.execute(
-      'SELECT id, name, count, sell_price as sellPrice, buy_price as buyPrice FROM products WHERE id = ?',
+      `SELECT id, name, count, sell_price AS sellPrice, buy_price AS buyPrice
+       FROM products
+       WHERE id = ? AND is_deleted = FALSE`,
       [id]
     );
 
@@ -151,7 +164,7 @@ async updateProduct(id, { name, count, sellPrice, buyPrice }) {
   const [result] = await pool.execute(
     `UPDATE products
      SET name = ?, count = ?, sell_price = ?, buy_price = ?
-     WHERE id = ?`,
+    WHERE id = ? AND is_deleted = FALSE`,
     [name, count, sellPrice, buyPrice, id]
   );
 
@@ -169,7 +182,9 @@ async updateProduct(id, { name, count, sellPrice, buyPrice }) {
 
  async deleteProduct(id) {
   const [result] = await pool.execute(
-    'DELETE FROM products WHERE id = ?',
+    `UPDATE products
+     SET is_deleted = TRUE
+     WHERE id = ? AND is_deleted = FALSE`,
     [id]
   );
 
@@ -181,7 +196,7 @@ async updateProduct(id, { name, count, sellPrice, buyPrice }) {
   const [result] = await poolToUse.execute(
     `UPDATE products
      SET count = count - ?
-     WHERE id = ? AND count >= ?`,
+     WHERE id = ? AND count >= ? AND is_deleted = FALSE`,
     [updatedCount, id, updatedCount]
   );
 
