@@ -39,9 +39,14 @@ WHERE is_deleted = FALSE;`,
   }
 
   async getStockEvaluation() {
-    const [[totalRows], [categoryRows]] = await Promise.all([
+    const [[totalRows], [revenueRows], [categoryRows]] = await Promise.all([
       pool.execute(
-        `SELECT COALESCE(SUM(buy_price), 0) AS totalAvailableStocks
+        `SELECT COALESCE(SUM(buy_price * count), 0) AS totalAvailableStocks
+         FROM products
+         WHERE is_deleted = FALSE`
+      ),
+       pool.execute(
+        `SELECT COALESCE(SUM(sell_price * count), 0) AS expectedRevenue
          FROM products
          WHERE is_deleted = FALSE`
       ),
@@ -59,6 +64,7 @@ WHERE is_deleted = FALSE;`,
 
     return {
       totalAvailableStocks: Number(totalRows[0].totalAvailableStocks),
+      expectedRevenue: Number(revenueRows[0].expectedRevenue),
       stockEvaluation: categoryRows.map((row) => ({
         category: row.category,
         buy_price: Number(row.buy_price),
