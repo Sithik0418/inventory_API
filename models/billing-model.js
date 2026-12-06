@@ -569,8 +569,8 @@ async getProfitSummary(period) {
          0
        ) AS totalProfit
      FROM billing b
-     JOIN billing_items bi ON bi.billing_id = b.id
-     JOIN products p ON p.id = bi.product_id
+     LEFT JOIN billing_items bi ON bi.billing_id = b.id
+     LEFT JOIN products p ON p.id = bi.product_id
      WHERE b.paid_status = 2
        AND ${periodFilter}`
   );
