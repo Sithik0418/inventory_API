@@ -5,7 +5,7 @@ class BillingService {
   constructor() {
     this.billingModel = new BillingModel();
   }
-  async createBill(userId, products, isTaxApplied, taxAppliedPercent, paidStatus = 1, customer_name, customer_mobile, payment_mode, is_partial = 0) {
+  async createBill(userId, products, isTaxApplied, taxAppliedPercent, paidStatus = 1, customer_name, customer_mobile, payment_mode, is_partial = 0, discount = 0) {
     return await this.billingModel.createBill(
       userId,
       products,
@@ -15,7 +15,8 @@ class BillingService {
       customer_name,
       customer_mobile,
       payment_mode,
-      is_partial
+      is_partial,
+      discount
     );
   }
 
@@ -29,6 +30,10 @@ class BillingService {
 
   async getBillById(id) {
     return await this.billingModel.getBillById(id);
+  }
+
+  async softDeleteBill(id, deletedBy) {
+    return await this.billingModel.softDeleteBill(id, deletedBy);
   }
 
   async updatePaidStatus(id, paidStatus) {

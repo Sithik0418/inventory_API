@@ -355,7 +355,7 @@ class APIController {
 
   async createBill(req, res, next) {
     try {
-      const { userId, products, isTaxApplied, taxAppliedPercent, paidStatus, paid_status, customer_name, customer_mobile, payment_mode, is_partial } =
+      const { userId, products, isTaxApplied, taxAppliedPercent, paidStatus, paid_status, customer_name, customer_mobile, payment_mode, is_partial, discount } =
         req.body;
 
       const result = await this.billingService.createBill(
@@ -367,7 +367,8 @@ class APIController {
         customer_name,
         customer_mobile,
         payment_mode,
-        is_partial
+        is_partial,
+        discount
       );
 
       return res.status(201).json({
@@ -462,6 +463,30 @@ class APIController {
       return res.status(200).json({
         success: true,
         message: "Bill retrieved successfully",
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteBill(req, res, next) {
+    try {
+      const result = await this.billingService.softDeleteBill(
+        req.params.id,
+        req.user.id
+      );
+
+      if (!result) {
+        return res.status(404).json({
+          success: false,
+          message: "Bill not found",
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        message: "Bill deleted and inventory restocked successfully",
         data: result,
       });
     } catch (error) {

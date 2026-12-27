@@ -105,6 +105,7 @@ const createBillSchema = Joi.object({
     .required(),
   payment_mode: Joi.string().trim().min(1).max(50).optional(),
   is_partial: Joi.number().integer().valid(0, 1).default(0),
+  discount: moneySchema.min(0).max(99999999999.99).default(0),
 
   products: Joi.array()
     .items(

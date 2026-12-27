@@ -91,6 +91,7 @@ WHERE is_deleted = FALSE;`,
          FROM billing_items bi
          JOIN billing b ON b.id = bi.billing_id
          WHERE b.paid_status = 2
+           AND b.is_deleted = FALSE
          GROUP BY bi.product_id
        ) sales ON sales.product_id = p.id
        WHERE p.is_deleted = FALSE

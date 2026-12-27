@@ -8,7 +8,7 @@ class BillingModel {
         this.productModel = new ProductModel();
     }
 
-async createBill(userId, products, isTaxApplied, taxAppliedPercent, paidStatus = 1, customer_name, customer_mobile, payment_mode, is_partial = 0) {
+async createBill(userId, products, isTaxApplied, taxAppliedPercent, paidStatus = 1, customer_name, customer_mobile, payment_mode, is_partial = 0, discount = 0) {
   const connection = await pool.getConnection();
   let transactionStarted = false;
 
@@ -49,27 +49,9 @@ async createBill(userId, products, isTaxApplied, taxAppliedPercent, paidStatus =
       };
     });
 
-    for (const item of items) {
-      const result = await this.productModel.updateProductCount(
-        item.product_id,
-        item.count,
-        connection
-      );
-
-      if (!result.updated) {
-        throw new Error(
-          `Product ID ${item.product_id} not found or insufficient stock`
-        );
-      }
-    }
-
-   
-
     subtotal = Number(subtotal.toFixed(2));
 
-    // 2. Update stock using the same transaction connection
-
-    // 3. Calculate bill-level tax
+    // 2. Calculate bill-level tax and apply the discount
     const taxPercent = Number(taxAppliedPercent ?? 0);
 
     if (
@@ -84,19 +66,46 @@ async createBill(userId, products, isTaxApplied, taxAppliedPercent, paidStatus =
       ? Number((subtotal * taxPercent / 100).toFixed(2))
       : 0;
 
-    const grandTotal = Number((subtotal + taxAmount).toFixed(2));
+    const totalBeforeDiscount = Number((subtotal + taxAmount).toFixed(2));
+    const discountAmount = Number(discount ?? 0);
+
+    if (!Number.isFinite(discountAmount) || discountAmount < 0) {
+      throw new Error("Invalid discount amount");
+    }
+
+    if (discountAmount > totalBeforeDiscount) {
+      throw new Error("Discount cannot exceed the bill total");
+    }
+
+    const grandTotal = Number((totalBeforeDiscount - discountAmount).toFixed(2));
     const paidAmount = Number(is_partial) === 0 ? grandTotal : 0;
+
+    // 3. Update stock using the same transaction connection
+    for (const item of items) {
+      const result = await this.productModel.updateProductCount(
+        item.product_id,
+        item.count,
+        connection
+      );
+
+      if (!result.updated) {
+        throw new Error(
+          `Product ID ${item.product_id} not found or insufficient stock`
+        );
+      }
+    }
 
     // 4. Insert billing record
     const [billResult] = await connection.execute(
       `INSERT INTO billing
-       (user_id, subtotal, tax_applied_percent, paid_amount,
+       (user_id, subtotal, tax_applied_percent, discount, paid_amount,
         is_tax_applied, tax_amount, total_cost, paid_status, customer_name, customer_mobile, payment_mode, is_partial)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         userId,
         subtotal,
         isTaxApplied ? taxPercent : 0,
+        discountAmount,
         paidAmount,
         Boolean(isTaxApplied),
         taxAmount,
@@ -134,6 +143,7 @@ async createBill(userId, products, isTaxApplied, taxAppliedPercent, paidStatus =
     return {
       billing_id: billingId,
       subtotal,
+      discount: discountAmount,
       is_tax_applied: Boolean(isTaxApplied),
       tax_applied_percent: isTaxApplied ? taxPercent : 0,
       tax_amount: taxAmount,
@@ -159,12 +169,86 @@ async createBill(userId, products, isTaxApplied, taxAppliedPercent, paidStatus =
 async getAllBills() {
   const [rows] = await pool.execute(
     `SELECT
-       id, total_cost AS totalCost, subtotal, tax_amount as taxAmount, customer_name AS customerName, customer_mobile AS customerMobile, payment_mode AS paymentMode, is_partial AS isPartial, created_at as createdAt, paid_status AS paidStatus
+       id, total_cost AS totalCost, subtotal, discount, tax_amount as taxAmount, customer_name AS customerName, customer_mobile AS customerMobile, payment_mode AS paymentMode, is_partial AS isPartial, created_at as createdAt, paid_status AS paidStatus
      FROM billing 
+     WHERE is_deleted = FALSE
      ORDER BY created_at DESC`
   );
 
   return rows;
+}
+
+async softDeleteBill(id, deletedBy) {
+  const connection = await pool.getConnection();
+  let transactionStarted = false;
+
+  try {
+    await connection.beginTransaction();
+    transactionStarted = true;
+
+    const [bills] = await connection.execute(
+      `SELECT id
+       FROM billing
+       WHERE id = ? AND is_deleted = FALSE
+       FOR UPDATE`,
+      [id]
+    );
+
+    if (bills.length === 0) {
+      await connection.rollback();
+      transactionStarted = false;
+      return null;
+    }
+
+    const [items] = await connection.execute(
+      `SELECT product_id, count
+       FROM billing_items
+       WHERE billing_id = ?
+       FOR UPDATE`,
+      [id]
+    );
+
+    for (const item of items) {
+      const [result] = await connection.execute(
+        `UPDATE products
+         SET count = count + ?
+         WHERE id = ?`,
+        [item.count, item.product_id]
+      );
+
+      if (result.affectedRows === 0) {
+        throw new Error(
+          `Cannot restock missing product ID ${item.product_id}`
+        );
+      }
+    }
+
+    const [result] = await connection.execute(
+      `UPDATE billing
+       SET is_deleted = TRUE,
+           deleted_at = CURRENT_TIMESTAMP,
+           deleted_by = ?
+       WHERE id = ? AND is_deleted = FALSE`,
+      [deletedBy, id]
+    );
+
+    if (result.affectedRows === 0) {
+      throw new Error("Bill could not be marked as deleted");
+    }
+
+    await connection.commit();
+    transactionStarted = false;
+
+    return { id: Number(id), is_deleted: true };
+  } catch (error) {
+    if (transactionStarted) {
+      await connection.rollback();
+    }
+
+    throw error;
+  } finally {
+    connection.release();
+  }
 }
 
 async getBillsForDate(date) {
@@ -175,6 +259,7 @@ async getBillsForDate(date) {
        b.customer_mobile AS customerMobile,
        b.created_at AS createdAt,
        b.subtotal,
+       b.discount,
        b.is_tax_applied AS isTaxApplied,
        b.tax_applied_percent AS taxAppliedPercent,
        b.tax_amount AS taxAmount,
@@ -195,6 +280,7 @@ async getBillsForDate(date) {
      LEFT JOIN products p ON p.id = bi.product_id
      WHERE b.created_at >= ?
        AND b.created_at < DATE_ADD(?, INTERVAL 1 DAY)
+       AND b.is_deleted = FALSE
      ORDER BY b.created_at ASC, bi.id ASC`,
     [date, date]
   );
@@ -211,6 +297,7 @@ async getBillsForDate(date) {
         customerMobile: row.customerMobile,
         createdAt: row.createdAt,
         subtotal: Number(row.subtotal),
+        discount: Number(row.discount),
         isTaxApplied: Boolean(row.isTaxApplied),
         taxAppliedPercent: Number(row.taxAppliedPercent),
         taxAmount: Number(row.taxAmount),
@@ -253,7 +340,7 @@ async getBillById(id) {
      LEFT JOIN users u ON b.user_id = u.id
      LEFT JOIN billing_items bi ON b.id = bi.billing_id
      LEFT JOIN products p ON bi.product_id = p.id
-     WHERE b.id = ?
+     WHERE b.id = ? AND b.is_deleted = FALSE
      ORDER BY bi.id ASC`,
     [id]
   );
@@ -268,6 +355,7 @@ async getBillById(id) {
     userId: rows[0].user_id,
     userName: rows[0].user_name,
     subtotal: rows[0].subtotal,
+    discount: Number(rows[0].discount),
     customerName: rows[0].customer_name,
     customerMobile: rows[0].customer_mobile,
     isTaxApplied: rows[0].is_tax_applied,
@@ -300,7 +388,7 @@ async updatePaidStatus(id, paid_status) {
   const [result] = await pool.execute(
     `UPDATE billing
      SET paid_status = ?
-     WHERE id = ?`,
+     WHERE id = ? AND is_deleted = FALSE`,
     [Number(paid_status), id]
   );
 
@@ -318,7 +406,7 @@ async addPartialPayment(billingId, paymentDetails) {
     const [billRows] = await connection.execute(
       `SELECT total_cost, COALESCE(paid_amount, 0) AS paid_amount
        FROM billing
-       WHERE id = ?
+       WHERE id = ? AND is_deleted = FALSE
        FOR UPDATE`,
       [billingId]
     );
@@ -361,7 +449,7 @@ async addPartialPayment(billingId, paymentDetails) {
       `UPDATE billing
        SET paid_amount = ?,
            paid_status = ?
-       WHERE id = ?`,
+       WHERE id = ? AND is_deleted = FALSE`,
       [newPaidAmount, newPaidAmount >= totalCost ? 2 : 1, billingId]
     );
 
@@ -387,7 +475,8 @@ async getPartialPaymentHistory() {
        billing.customer_name,
        billing.customer_mobile
      FROM partial_billing
-     JOIN billing ON billing.id = partial_billing.billing_id`
+     JOIN billing ON billing.id = partial_billing.billing_id
+     WHERE billing.is_deleted = FALSE`
   );
 
   return rows;
@@ -399,6 +488,7 @@ async getPaymentGroupedByCustomer() {
        customer_name AS customerName,
        SUM(total_cost - COALESCE(paid_amount, 0)) AS remainingAmount
      FROM billing
+     WHERE is_deleted = FALSE
      GROUP BY customer_name
      HAVING remainingAmount > 0`
   );
@@ -410,7 +500,8 @@ async totalSalesToday() {
   const [rows] = await pool.execute(
     `SELECT SUM(total_cost) AS totalSales, COUNT(*) AS totalBills
      FROM billing
-     WHERE DATE(created_at) = CURDATE()`
+     WHERE DATE(created_at) = CURDATE()
+       AND is_deleted = FALSE`
   );
   return {
     totalSales: rows[0].totalSales || 0,
@@ -420,7 +511,8 @@ async totalSalesToday() {
 }
 
 async getSalesReport(startDate, endDate) {
-  const dateFilter = `created_at >= ?
+  const dateFilter = `is_deleted = FALSE
+    AND created_at >= ?
     AND created_at < DATE_ADD(?, INTERVAL 1 DAY)`;
   const dateParams = [startDate, endDate];
 
@@ -444,6 +536,7 @@ async getSalesReport(startDate, endDate) {
        JOIN products p ON p.id = bi.product_id
        WHERE b.created_at >= ?
          AND b.created_at < DATE_ADD(?, INTERVAL 1 DAY)
+         AND b.is_deleted = FALSE
        GROUP BY p.id, p.name
        ORDER BY qty_sold DESC, p.name ASC`,
       dateParams
@@ -516,6 +609,7 @@ async getMonthlySales() {
        ON MONTH(b.created_at) = months.monthNumber
        AND b.created_at >= MAKEDATE(YEAR(CURRENT_DATE), 1)
        AND b.created_at < DATE_ADD(CURRENT_DATE, INTERVAL 1 DAY)
+       AND b.is_deleted = FALSE
      WHERE months.monthNumber <= MONTH(CURRENT_DATE)
      GROUP BY months.monthNumber
      ORDER BY months.monthNumber`
@@ -572,6 +666,7 @@ async getProfitSummary(period) {
      LEFT JOIN billing_items bi ON bi.billing_id = b.id
      LEFT JOIN products p ON p.id = bi.product_id
      WHERE b.paid_status = 2
+       AND b.is_deleted = FALSE
        AND ${periodFilter}`
   );
 

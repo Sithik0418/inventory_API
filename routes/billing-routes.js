@@ -3,6 +3,7 @@ const express = require("express");
 const router = express.Router();
 
 const APIController = require("../common/api-handler");
+const { authenticateToken } = require("../common/jwt-ops");
 const apiController = new APIController();
 var {
   validate,
@@ -42,6 +43,13 @@ router.get(
   "/:id",
   validate(getBillByIdSchema, "params"),
   apiController.getBillById.bind(apiController)
+);
+
+router.delete(
+  "/:id",
+  authenticateToken,
+  validate(getBillByIdSchema, "params"),
+  apiController.deleteBill.bind(apiController)
 );
 
 router.patch(
